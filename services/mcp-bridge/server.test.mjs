@@ -160,6 +160,15 @@ test("requires a separate API key and the GitHub MCP token at startup configurat
     loadConfig({ MCP_BRIDGE_API_KEY: API_KEY, GITHUB_MCP_TOKEN: GITHUB_TOKEN }).dryRun,
     true,
   );
+  assert.throws(
+    () =>
+      loadConfig({
+        MCP_BRIDGE_API_KEY: API_KEY,
+        GITHUB_MCP_TOKEN: GITHUB_TOKEN,
+        MCP_BRIDGE_CORS_ORIGINS: "*",
+      }),
+    /must contain valid origins/,
+  );
 });
 
 test("aborts startup when the GitHub token owner is not crmteos", async () => {
@@ -183,7 +192,11 @@ test("aborts startup when the GitHub token owner is not crmteos", async () => {
 });
 
 test("returns 401 for missing and invalid Bearer credentials", async () => {
-  const { api, upstreamCalls } = await startTestServer();
+  const { api, server, upstreamCalls } = await startTestServer();
+  assert.equal(server.requestTimeout, 15_000);
+  assert.equal(server.headersTimeout, 10_000);
+  assert.equal(server.timeout, 30_000);
+  assert.equal(server.keepAliveTimeout, 5_000);
   for (const authorization of [undefined, "Bearer invalid-token"]) {
     const headers = { "Content-Type": "application/json" };
     if (authorization) headers.Authorization = authorization;
@@ -197,6 +210,27 @@ test("returns 401 for missing and invalid Bearer credentials", async () => {
   const protectedRoute = await fetch(`${api}/mcp`);
   assert.equal(protectedRoute.status, 401);
   assert.equal(upstreamCalls.length, 0);
+});
+
+test("accepts valid Bearer auth from clients that do not send an Origin header", async () => {
+  const { api } = await startTestServer();
+  const { response, sessionId } = await initializeSession(api);
+  assert.equal(response.status, 200);
+  assert.ok(sessionId);
+  assert.equal(response.headers.get("access-control-allow-origin"), null);
+});
+
+test("rejects request bodies larger than one mebibyte", async () => {
+  const { api } = await startTestServer();
+  const response = await fetch(`${api}/mcp`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: "x".repeat(1024 * 1024 + 1),
+  });
+  assert.equal(response.status, 413);
 });
 
 test("serves a public health check without returning either secret", async () => {
@@ -294,17 +328,20 @@ test("forwards only an allowlisted draft PR mutation when dry-run is disabled", 
 });
 
 test("audit output redacts secret fields and bearer values", async () => {
+  const encodedToken = encodeURIComponent(GITHUB_TOKEN);
   const result = redactAuditData(
     {
       apiKey: API_KEY,
       nested: { token: GITHUB_TOKEN },
-      message: `failed with Bearer ${GITHUB_TOKEN}`,
+      message: `failed with bEaReR ${GITHUB_TOKEN} at https://example.test/?access_token=${encodedToken}`,
+      stack: `Error: request failed https://example.test/?client_secret=${encodedToken}`,
     },
     [API_KEY, GITHUB_TOKEN],
   );
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes(API_KEY), false);
   assert.equal(serialized.includes(GITHUB_TOKEN), false);
+  assert.equal(serialized.includes(encodedToken), false);
   assert.match(serialized, /\[REDACTED\]/);
 
   const { api, logLines } = await startTestServer();

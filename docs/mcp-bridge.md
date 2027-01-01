@@ -4,6 +4,8 @@ The bridge is a small Node.js 20 policy gateway for the official hosted GitHub M
 
 No runtime npm dependencies are required. The bridge does not read `GH_TOKEN`, invoke `gh auth token`, or load `.env` automatically. In Codespaces, use repository or user Codespaces Secrets so secrets are injected as environment variables.
 
+The HTTP server rejects request bodies larger than 1 MiB and sets finite request, header, socket, and keep-alive timeouts to limit slow or stalled clients.
+
 ## Codespaces secrets
 
 Add these two separate secrets to the Codespace:

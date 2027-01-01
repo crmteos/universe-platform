@@ -13,17 +13,27 @@ import {
 const GITHUB_USER_URL = "https://api.github.com/user";
 const OFFICIAL_MCP_URL = "https://api.githubcopilot.com/mcp/x/all";
 const MAX_REQUEST_BYTES = 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 15_000;
+const HEADERS_TIMEOUT_MS = 10_000;
+const SOCKET_TIMEOUT_MS = 30_000;
+const KEEP_ALIVE_TIMEOUT_MS = 5_000;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_SESSIONS = 500;
 const SECRET_FIELD = /authorization|api[_-]?key|token|secret|password/i;
 const BEARER_PATTERN = /\bBearer\s+\S+/gi;
+const QUERY_SECRET_PATTERN =
+  /([?&][^?&#=\s]*(?:authorization|api[_-]?key|token|secret|password)[^?&#=\s]*=)[^&#\s]*/gi;
 const DEFAULT_CORS_HEADERS = "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version";
 
 function safeString(value, secrets) {
-  let redacted = value.replace(BEARER_PATTERN, "Bearer [REDACTED]");
+  let redacted = value
+    .replace(BEARER_PATTERN, "Bearer [REDACTED]")
+    .replace(QUERY_SECRET_PATTERN, "$1[REDACTED]");
   for (const secret of secrets) {
     if (secret) {
-      redacted = redacted.split(secret).join("[REDACTED]");
+      for (const secretForm of new Set([secret, encodeURIComponent(secret)])) {
+        redacted = redacted.split(secretForm).join("[REDACTED]");
+      }
     }
   }
   return redacted;
@@ -556,7 +566,10 @@ export function createBridgeServer({
     }
   }
 
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
+    request.setTimeout(SOCKET_TIMEOUT_MS, () => {
+      request.destroy();
+    });
     handle(request, response).catch(() => {
       if (!response.headersSent) {
         sendJson(response, 500, { error: "Internal server error." });
@@ -565,6 +578,11 @@ export function createBridgeServer({
       }
     });
   });
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  server.timeout = SOCKET_TIMEOUT_MS;
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  return server;
 }
 
 export async function startBridgeServer({
