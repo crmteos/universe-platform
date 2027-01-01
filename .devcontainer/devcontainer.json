@@ -6,5 +6,16 @@
       "version": "3.12"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3333],
+  "portsAttributes": {
+    "3333": {
+      "label": "Authenticated GitHub MCP bridge",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
+  },
+  "otherPortsAttributes": {
+    "visibility": "private"
   }
 }
