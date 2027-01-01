@@ -254,6 +254,9 @@ export function authorizeToolCall(toolName, args, allowedRepositories) {
   }
 
   const mutating = MUTATING_TOOLS.has(toolName);
+  if (mutating && args.owner.toLowerCase() !== "crmteos") {
+    return { allowed: false, status: 403, reason: "Write operations are restricted to the crmteos account." };
+  }
   if (mutating && !authorizeMutation(toolName, args)) {
     return { allowed: false, status: 403, reason: "Requested mutation is not allowlisted." };
   }

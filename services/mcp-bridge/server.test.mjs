@@ -273,6 +273,24 @@ test("returns 403 for repositories outside ALLOWED_REPOS", async () => {
   assert.equal(upstreamCalls.some((call) => JSON.parse(call.body).method === "tools/call"), false);
 });
 
+test("restricts writes to crmteos even if ALLOWED_REPOS includes another owner", async () => {
+  const expandedAllowlist = parseAllowedRepositories(
+    "crmteos/universe-platform,example/universe-platform",
+  );
+  const decision = authorizeToolCall(
+    "issue_write",
+    {
+      method: "create",
+      owner: "example",
+      repo: "universe-platform",
+      title: "blocked foreign-owner write",
+    },
+    expandedAllowlist,
+  );
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, "Write operations are restricted to the crmteos account.");
+});
+
 test("returns 403 for explicitly blocked destructive tools", async () => {
   const { api, upstreamCalls } = await startTestServer();
   const { sessionId } = await initializeSession(api);
