@@ -32,6 +32,10 @@ jobs:
         if: hashFiles('package.json') != ''
         run: npm run lint
 
+      - name: Run MCP bridge tests
+        if: hashFiles('package.json') != ''
+        run: npm run mcp:bridge:test
+
       - name: Validate documentation-only repositories
         if: hashFiles('package.json') == ''
         run: |
@@ -39,7 +43,14 @@ jobs:
           test -s docs/BOOTSTRAP.md
 
       - name: Check whitespace errors
-        run: git diff --check
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$PR_BASE_SHA" ]; then
+            git diff --check "${PR_BASE_SHA}...HEAD"
+          else
+            git diff --check HEAD^ HEAD
+          fi
 
       - name: Scan for secrets
         uses: gitleaks/gitleaks-action@v2

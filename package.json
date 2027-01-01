@@ -6,6 +6,9 @@
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
     "test": "node --test",
-    "lint": "node --check scripts/bootstrap.mjs"
+    "lint": "node --check scripts/bootstrap.mjs && node --check services/mcp-bridge/policy.mjs && node --check services/mcp-bridge/server.mjs && node --check scripts/mcp-bridge-smoke.mjs",
+    "mcp:bridge:dev": "node services/mcp-bridge/server.mjs",
+    "mcp:bridge:test": "node --test services/mcp-bridge/*.test.mjs",
+    "mcp:bridge:smoke": "node scripts/mcp-bridge-smoke.mjs"
   }
 }
