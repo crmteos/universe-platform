@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, chore/bootstrap-init]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run tests
+        if: hashFiles('package.json') != ''
+        run: npm test
+
+      - name: Run lint
+        if: hashFiles('package.json') != ''
+        run: npm run lint
+
+      - name: Validate documentation-only repositories
+        if: hashFiles('package.json') == ''
+        run: |
+          test -s README.md
+          test -s docs/BOOTSTRAP.md
+
+      - name: Check whitespace errors
+        run: git diff --check
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
