@@ -1,0 +1,11 @@
+{
+  "name": "universe-bootstrap",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "test": "node --test",
+    "lint": "node --check scripts/bootstrap.mjs"
+  }
+}
