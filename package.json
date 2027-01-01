@@ -6,6 +6,6 @@
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
     "test": "node --test",
-    "lint": "node --check scripts/bootstrap.mjs"
+    "lint": "node --check scripts/bootstrap.mjs && node --check scripts/gemini-fallback-agent.mjs"
   }
 }

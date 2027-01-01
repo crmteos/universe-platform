@@ -32,6 +32,9 @@ jobs:
         if: hashFiles('package.json') != ''
         run: npm run lint
 
+      - name: Check whitespace errors
+        run: git show --check --oneline HEAD
+
       - name: Validate documentation-only repositories
         if: hashFiles('package.json') == ''
         run: |
